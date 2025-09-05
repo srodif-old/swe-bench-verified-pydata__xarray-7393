@@ -3526,6 +3526,30 @@ class TestDataset:
         assert_identical(expected, actual)
         assert list(actual.xindexes) == ["z", "xx", "y"]
 
+    def test_stack_dtype_preservation(self) -> None:
+        """Test that stack preserves dtypes of coordinate variables (GH7393)"""
+        # Test various integer dtypes
+        for dtype in ['i1', 'i2', 'i4', 'i8', 'u1', 'u2', 'u4', 'u8']:
+            # Single coordinate case
+            ds = Dataset(coords={'a': np.array([0, 1], dtype=dtype)})
+            stacked = ds.stack(b=('a',))
+            assert ds['a'].values.dtype == stacked['a'].values.dtype, \
+                f"dtype changed from {ds['a'].values.dtype} to {stacked['a'].values.dtype} for {dtype}"
+            
+            # Multiple coordinates case
+            ds_multi = Dataset(
+                {'x': (['a', 'c'], [[1, 2], [3, 4]])}, 
+                coords={
+                    'a': np.array([0, 1], dtype=dtype), 
+                    'c': np.array([10, 20], dtype=dtype)
+                }
+            )
+            stacked_multi = ds_multi.stack(d=('a', 'c'))
+            assert ds_multi['a'].values.dtype == stacked_multi['a'].values.dtype, \
+                f"'a' dtype changed for {dtype}"
+            assert ds_multi['c'].values.dtype == stacked_multi['c'].values.dtype, \
+                f"'c' dtype changed for {dtype}"
+
     def test_unstack(self) -> None:
         index = pd.MultiIndex.from_product([[0, 1], ["a", "b"]], names=["x", "y"])
         ds = Dataset(data_vars={"b": ("z", [0, 1, 2, 3])}, coords={"z": index})
